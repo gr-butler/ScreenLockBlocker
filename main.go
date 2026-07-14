@@ -2,41 +2,89 @@ package main
 
 import (
 	"log"
+	"strconv"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"fyne.io/fyne/v2/app"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/layout"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 	"github.com/micmonay/keybd_event"
 )
 
-func main() {
-	kb, err := keybd_event.NewKeyBonding()
-	if err != nil {
-		panic(err)
-	}
+var (
+	kernel32                = syscall.NewLazyDLL("kernel32.dll")
+	procSetThreadExecState  = kernel32.NewProc("SetThreadExecutionState")
+)
 
-	kb.SetKeys(keybd_event.VK_SCROLLLOCK)
+const (
+	esContinuous      uintptr = 0x80000000
+	esSystemRequired  uintptr = 0x00000001
+	esDisplayRequired uintptr = 0x00000002
+)
+
+func setAwake(awake bool) {
+	if awake {
+		procSetThreadExecState.Call(esContinuous | esSystemRequired | esDisplayRequired)
+	} else {
+		procSetThreadExecState.Call(esContinuous)
+	}
+}
+
+func main() {
+	setAwake(true)
+	defer setAwake(false)
 
 	var running int32 = 0 // atomic flag
-	stopChan := make(chan struct{})
+	stopChan := make(chan struct{}, 1)
 
-	startLoop := func() {
+	// --- UI ---
+	a := app.New()
+	w := a.NewWindow("Poke Controller")
+
+	keySelect := widget.NewSelect([]string{"None", "Scroll Lock", "Num Lock", "Caps Lock"}, nil)
+	keySelect.SetSelected("None")
+
+	periodEntry := widget.NewEntry()
+	periodEntry.SetText("240")
+
+	startBtn := widget.NewButton("Start", func() {
 		if !atomic.CompareAndSwapInt32(&running, 0, 1) {
 			return // already running
 		}
 
+		selectedKey := keySelect.Selected
+		periodSecs, err := strconv.Atoi(periodEntry.Text)
+		if err != nil || periodSecs <= 0 {
+			periodSecs = 240
+		}
+
+		useKey := selectedKey != "None"
+		var kb keybd_event.KeyBonding
+		if useKey {
+			kb, err = keybd_event.NewKeyBonding()
+			if err != nil {
+				panic(err)
+			}
+			switch selectedKey {
+			case "Scroll Lock":
+				kb.SetKeys(keybd_event.VK_SCROLLLOCK)
+			case "Num Lock":
+				kb.SetKeys(keybd_event.VK_NUMLOCK)
+			case "Caps Lock":
+				kb.SetKeys(keybd_event.VK_CAPITAL)
+			}
+		}
+
 		go func() {
 			log.Println("Loop started")
-
 			for {
-				select {
-				case <-stopChan:
-					log.Println("Loop stopped")
-					return
-				default:
-					log.Println("Poke")
+				log.Println("Poke")
+				if useKey {
 					if err := kb.Press(); err != nil {
 						panic(err)
 					}
@@ -44,31 +92,45 @@ func main() {
 					if err := kb.Release(); err != nil {
 						panic(err)
 					}
-					time.Sleep(60 * time.Second)
+				}
+
+				select {
+				case <-stopChan:
+					log.Println("Loop stopped")
+					return
+				case <-time.After(time.Duration(periodSecs) * time.Second):
 				}
 			}
 		}()
-	}
+	})
 
-	stopLoop := func() {
+	stopBtn := widget.NewButton("Stop", func() {
 		if !atomic.CompareAndSwapInt32(&running, 1, 0) {
 			return // already stopped
 		}
 		stopChan <- struct{}{}
-	}
-
-	// --- UI ---
-	a := app.New()
-	w := a.NewWindow("Poke Controller")
-
-	startBtn := widget.NewButton("Start", func() {
-		startLoop()
 	})
 
-	stopBtn := widget.NewButton("Stop", func() {
-		stopLoop()
+	helpBtn := widget.NewButtonWithIcon("", theme.HelpIcon(), func() {
+		dialog.ShowInformation("How it works",
+			"This app keeps Windows awake and prevents the screen from "+
+				"locking or sleeping.\n\n"+
+				"\u2022 Screen-lock/sleep prevention starts automatically when "+
+				"the app launches and stays active until you close it.\n\n"+
+				"\u2022 Toggle Key (optional): periodically presses a key "+
+				"(Scroll/Num/Caps Lock). Choose 'None' to disable.\n\n"+
+				"\u2022 Period: how often (in seconds) the key is toggled.\n\n"+
+				"\u2022 Start/Stop: control the optional key-toggling loop. "+
+				"Sleep prevention remains on regardless.",
+			w)
 	})
 
-	w.SetContent(container.NewVBox(startBtn, stopBtn))
+	w.SetContent(container.NewVBox(
+		container.NewHBox(widget.NewLabel("Toggle Key:"), layout.NewSpacer(), helpBtn),
+		keySelect,
+		widget.NewLabel("Period (seconds):"),
+		periodEntry,
+		container.NewHBox(startBtn, stopBtn),
+	))
 	w.ShowAndRun()
 }

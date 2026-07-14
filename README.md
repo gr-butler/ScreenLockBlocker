@@ -7,10 +7,15 @@ on a configurable interval.
 
 ## Features
 
-- Keeps the display and system awake while running (`SetThreadExecutionState`).
-- Optional key toggling — choose **None**, **Scroll Lock**, **Num Lock**, or
-  **Caps Lock** from the UI.
-- Configurable interval (in seconds).
+- Prevents the screen from locking or sleeping **automatically on launch**
+  using the Windows `SetThreadExecutionState` API. This stays active for as
+  long as the app is running and is released cleanly when it closes.
+- Optional key toggling — choose **None** (default), **Scroll Lock**,
+  **Num Lock**, or **Caps Lock** from the UI.
+- Configurable toggle interval in seconds (default **240**).
+- Start/Stop buttons control the optional key-toggling loop; sleep prevention
+  remains active regardless.
+- Built-in **help** icon (`?`) with a short explanation of how it works.
 - Runs in the system tray with Start/Stop/Show/Quit controls.
 
 ## Prerequisites
@@ -110,5 +115,15 @@ Run the built executable:
 ./wobbles.grbutler.exe
 ```
 
-The app starts automatically and appears in the system tray. Use the window or
-tray menu to Start/Stop, pick a toggle key, and set the interval.
+The app starts automatically and appears in the system tray. Screen-lock and
+sleep prevention is enabled immediately on launch and remains on until you
+close the app — no interaction required.
+
+The optional key-toggling loop is controlled separately:
+
+- **Toggle Key** — pick `None` (default) to disable key presses, or a lock key
+  to have it pressed periodically.
+- **Period (seconds)** — how often the key is toggled (default `240`).
+- **Start / Stop** — start or stop the key-toggling loop. These buttons do not
+  affect sleep prevention, which is always active while the app runs.
+- **? (help)** — opens a popup summarising the basic operation.
