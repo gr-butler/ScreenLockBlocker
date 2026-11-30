@@ -7,9 +7,11 @@ import (
 	"syscall"
 	"time"
 
+	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/app"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
@@ -17,8 +19,8 @@ import (
 )
 
 var (
-	kernel32                = syscall.NewLazyDLL("kernel32.dll")
-	procSetThreadExecState  = kernel32.NewProc("SetThreadExecutionState")
+	kernel32               = syscall.NewLazyDLL("kernel32.dll")
+	procSetThreadExecState = kernel32.NewProc("SetThreadExecutionState")
 )
 
 const (
@@ -111,6 +113,10 @@ func main() {
 		stopChan <- struct{}{}
 	})
 
+	quitBtn := widget.NewButton("Quit", func() {
+		a.Quit()
+	})
+
 	helpBtn := widget.NewButtonWithIcon("", theme.HelpIcon(), func() {
 		dialog.ShowInformation("How it works",
 			"This app keeps Windows awake and prevents the screen from "+
@@ -130,7 +136,26 @@ func main() {
 		keySelect,
 		widget.NewLabel("Period (seconds):"),
 		periodEntry,
-		container.NewHBox(startBtn, stopBtn),
+		container.NewHBox(startBtn, stopBtn, quitBtn),
 	))
+
+	// Keep the app running in the system tray when the window is closed.
+	if desk, ok := a.(desktop.App); ok {
+		m := fyne.NewMenu("Poke Controller",
+			fyne.NewMenuItem("Show", func() {
+				w.Show()
+			}),
+			fyne.NewMenuItem("Quit", func() {
+				a.Quit()
+			}),
+		)
+		desk.SetSystemTrayMenu(m)
+	}
+
+	// Hide the window instead of quitting so the app stays in the tray.
+	w.SetCloseIntercept(func() {
+		w.Hide()
+	})
+
 	w.ShowAndRun()
 }
