@@ -2,8 +2,8 @@
 
 A small Windows tray application that prevents the screen from locking or going
 to sleep. It keeps the system awake using the Windows `SetThreadExecutionState`
-API and can optionally toggle a lock key (Scroll Lock, Num Lock, or Caps Lock)
-on a configurable interval.
+API and can optionally double-tap a lock key (Scroll Lock, Num Lock, or Caps
+Lock) on a configurable interval, leaving the lock in its original state.
 
 ## Features
 
@@ -11,7 +11,8 @@ on a configurable interval.
   using the Windows `SetThreadExecutionState` API. This stays active for as
   long as the app is running and is released cleanly when it closes.
 - Optional key toggling — choose **None** (default), **Scroll Lock**,
-  **Num Lock**, or **Caps Lock** from the UI.
+  **Num Lock**, or **Caps Lock** from the UI. Each cycle taps the key twice in
+  quick succession, so the lock ends up in the state it started in.
 - Configurable toggle interval in seconds (default **240**).
 - Start/Stop buttons control the optional key-toggling loop; sleep prevention
   remains active regardless.
@@ -122,8 +123,8 @@ close the app — no interaction required.
 The optional key-toggling loop is controlled separately:
 
 - **Toggle Key** — pick `None` (default) to disable key presses, or a lock key
-  to have it pressed periodically.
-- **Period (seconds)** — how often the key is toggled (default `240`).
+  to have it double-tapped periodically (on then off, or off then on).
+- **Period (seconds)** — how often the key is double-tapped (default `240`).
 - **Start / Stop** — start or stop the key-toggling loop. These buttons do not
   affect sleep prevention, which is always active while the app runs.
 - **? (help)** — opens a popup summarising the basic operation.

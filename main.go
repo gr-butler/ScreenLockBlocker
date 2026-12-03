@@ -29,6 +29,10 @@ const (
 	esDisplayRequired uintptr = 0x00000002
 )
 
+// keyTapDelay is the pause between the key events of a double tap. It is kept
+// short because the lock is inverted until the second tap lands.
+const keyTapDelay = 10 * time.Millisecond
+
 func setAwake(awake bool) {
 	if awake {
 		procSetThreadExecState.Call(esContinuous | esSystemRequired | esDisplayRequired)
@@ -87,12 +91,16 @@ func main() {
 			for {
 				log.Println("Poke")
 				if useKey {
-					if err := kb.Press(); err != nil {
-						panic(err)
-					}
-					time.Sleep(100 * time.Millisecond)
-					if err := kb.Release(); err != nil {
-						panic(err)
+					// Tap twice so the lock ends up in the state it started in.
+					for i := 0; i < 2; i++ {
+						if err := kb.Press(); err != nil {
+							panic(err)
+						}
+						time.Sleep(keyTapDelay)
+						if err := kb.Release(); err != nil {
+							panic(err)
+						}
+						time.Sleep(keyTapDelay)
 					}
 				}
 
@@ -123,9 +131,10 @@ func main() {
 				"locking or sleeping.\n\n"+
 				"\u2022 Screen-lock/sleep prevention starts automatically when "+
 				"the app launches and stays active until you close it.\n\n"+
-				"\u2022 Toggle Key (optional): periodically presses a key "+
-				"(Scroll/Num/Caps Lock). Choose 'None' to disable.\n\n"+
-				"\u2022 Period: how often (in seconds) the key is toggled.\n\n"+
+				"\u2022 Toggle Key (optional): periodically double-taps a key "+
+				"(Scroll/Num/Caps Lock), leaving it in its original state. "+
+				"Choose 'None' to disable.\n\n"+
+				"\u2022 Period: how often (in seconds) the key is double-tapped.\n\n"+
 				"\u2022 Start/Stop: control the optional key-toggling loop. "+
 				"Sleep prevention remains on regardless.",
 			w)
